@@ -1632,7 +1632,16 @@ struct ContentView: View {
         discoveryStage = .complete
         statusMessage = "Found via \(method)"
         Task { await loadDeviceState(from: address) }
-        Task { deviceIP = await PoolLightNetwork.resolveIPv4Address(of: address) }
+        Task {
+            guard let ip = await PoolLightNetwork.resolveIPv4Address(of: address) else { return }
+            deviceIP = ip
+            // Use and remember the numeric address: name lookups like poollight.local can stop
+            // resolving. If the IP later changes, discovery falls back to Bonjour and the name.
+            if deviceAddress == address {
+                deviceAddress = ip
+            }
+            lastDeviceAddress = ip
+        }
     }
 
     /// Reads the device's current state from its web page so the toggle, color and pulse delay

@@ -6,9 +6,10 @@ Copy each field into App Store Connect. Character limits are in brackets.
 
 | Field | Value |
 |---|---|
-| Name [30] | PoolLight |
-| Subtitle [30] | Pool light color control |
+| Name [30] | PoolLight Controller (the home screen still shows PoolLight) |
+| Subtitle [30] | Colors and shows for your pool |
 | Bundle ID | BML.PoolLight |
+| SKU | poollight-ios |
 | Primary category | Utilities |
 | Secondary category | Lifestyle |
 | Content rights | Does not contain third-party content |
