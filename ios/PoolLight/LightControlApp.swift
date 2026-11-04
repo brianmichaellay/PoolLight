@@ -8,7 +8,7 @@ import SystemConfiguration.CaptiveNetwork
 // MARK: - Networking helpers (run off the main actor)
 
 /// Thread-safe holder for Bonjour browse results.
-private final class EndpointBox: @unchecked Sendable {
+nonisolated private final class EndpointBox: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [NWEndpoint] = []
 
@@ -24,7 +24,7 @@ private final class EndpointBox: @unchecked Sendable {
 }
 
 /// Ensures a continuation is resumed exactly once.
-private final class ResumeOnce: @unchecked Sendable {
+nonisolated private final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var done = false
 
@@ -131,7 +131,7 @@ enum PoolLightNetwork {
     }
 
     /// State the device wrote into its control page (nil for anything it didn't include).
-    struct DeviceState: Sendable {
+    nonisolated struct DeviceState: Sendable {
         var power: Bool?
         var color: String?
         var pulseDelay: Int?
