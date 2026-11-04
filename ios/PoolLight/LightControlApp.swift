@@ -388,10 +388,256 @@ struct OperationProgressRing: View {
     }
 }
 
+/// Deep pool-blue gradient to match the app icon.
+struct PoolBackdrop: View {
+    var body: some View {
+        LinearGradient(
+            colors: [
+                Color(red: 0.03, green: 0.10, blue: 0.30),
+                Color(red: 0.05, green: 0.25, blue: 0.55)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+/// Walks a new user through getting the controller onto LIGHT_SETUP, then hands off to Wi-Fi setup.
+struct SetupWizardView: View {
+    enum Step {
+        case welcome, checkLight, joinNetwork
+    }
+
+    let isSetupNetworkAvailable: () async -> Bool
+    let onSetupNetworkJoined: () -> Void
+    let onFindController: () -> Void
+    /// Makes a local network request so iOS asks for Local Network permission before the user leaves for Settings
+    let requestLocalNetworkAccess: () -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var step: Step = .welcome
+    @State private var failedChecks = 0
+    @State private var isChecking = false
+    /// Dark navy reads better than white on the light accent color
+    private static let prominentTextColor = Color(red: 0.03, green: 0.10, blue: 0.30)
+    @State private var showFlashHelp = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                if step != .welcome {
+                    Button {
+                        step = step == .joinNetwork ? .checkLight : .welcome
+                    } label: {
+                        Label("Back", systemImage: "chevron.left")
+                    }
+                }
+                Spacer()
+            }
+            .frame(height: 44)
+            .padding(.horizontal)
+
+            Group {
+                switch step {
+                case .welcome: welcomePage
+                case .checkLight: checkLightPage
+                case .joinNetwork: joinNetworkPage
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 500)
+            .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)).combined(with: .opacity))
+            .id(step)
+        }
+        .animation(.easeInOut(duration: 0.3), value: step)
+        .background(PoolBackdrop().ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+
+    private var welcomePage: some View {
+        page(
+            systemImage: nil,
+            title: "Welcome to PoolLight",
+            message: "Let's connect to your pool light controller."
+        ) {
+            EmptyView()
+        } buttons: {
+            Button {
+                step = .checkLight
+            } label: {
+                Text("Set Up a New Controller")
+                    .fontWeight(.semibold)
+                    .foregroundColor(Self.prominentTextColor)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+
+            Button {
+                onFindController()
+            } label: {
+                Text("Find My Light Controller")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+
+            Text("Choose Find if your controller is already on your Wi-Fi.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var checkLightPage: some View {
+        page(
+            systemImage: "lightbulb.max.fill",
+            animated: true,
+            title: "Is the Light Flashing?",
+            message: "Power on the light controller. Its status light flashes when it's ready to set up."
+        ) {
+            if showFlashHelp {
+                Label("Hold the controller's button for 10 seconds until the light starts flashing.", systemImage: "hand.point.up.left.fill")
+                    .padding()
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .transition(.opacity)
+            }
+        } buttons: {
+            Button {
+                step = .joinNetwork
+            } label: {
+                Text("Yes, It's Flashing")
+                    .fontWeight(.semibold)
+                    .foregroundColor(Self.prominentTextColor)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+
+            Button {
+                withAnimation { showFlashHelp = true }
+            } label: {
+                Text("No, It's Not Flashing")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+        }
+        .onAppear(perform: requestLocalNetworkAccess)
+    }
+
+    private var joinNetworkPage: some View {
+        page(
+            systemImage: "wifi",
+            animated: true,
+            title: "Join LIGHT_SETUP",
+            message: "Connect this device to the controller's setup network."
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                instruction(1, "Open the **Settings** app.")
+                instruction(2, "Tap **Wi-Fi**, then **LIGHT_SETUP**.")
+                instruction(3, "Come back to **PoolLight**.")
+            }
+            if failedChecks >= 3 {
+                Label("Joined but nothing happens? In Settings › Privacy & Security › Local Network, make sure PoolLight is turned on.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .padding()
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            }
+        } buttons: {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Waiting for LIGHT_SETUP…")
+                    .foregroundColor(.secondary)
+            }
+            .frame(height: 30)
+
+            Button {
+                Task { await checkSetupNetwork() }
+            } label: {
+                Text("Check Again")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .disabled(isChecking)
+        }
+        // Checks every few seconds. Keyed on scenePhase so the loop restarts when the user
+        // comes back from Settings, even if it was stopped while the app was in the background.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                if await checkSetupNetwork() { return }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    /// Returns true (and moves on to Wi-Fi setup) if LIGHT_SETUP is reachable.
+    @discardableResult
+    private func checkSetupNetwork() async -> Bool {
+        guard !isChecking else { return false }
+        isChecking = true
+        defer { isChecking = false }
+        if await isSetupNetworkAvailable() {
+            onSetupNetworkJoined()
+            return true
+        }
+        failedChecks += 1
+        return false
+    }
+
+    private func instruction(_ number: Int, _ text: LocalizedStringKey) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: "\(number).circle.fill")
+                .font(.title2)
+                .foregroundStyle(Color.accentColor)
+            Text(text)
+        }
+    }
+
+    private func page<Content: View, Buttons: View>(
+        systemImage: String?,
+        animated: Bool = false,
+        title: String,
+        message: String,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder buttons: () -> Buttons
+    ) -> some View {
+        VStack(spacing: 20) {
+            Spacer()
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 72))
+                    .foregroundStyle(Color.accentColor)
+                    .symbolEffect(.pulse, isActive: animated)
+                    .frame(height: 100)
+            } else {
+                Image("AboutIcon")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 110, height: 110)
+                    .clipShape(RoundedRectangle(cornerRadius: 25))
+                    .shadow(radius: 8)
+            }
+            Text(title)
+                .font(.title.bold())
+                .multilineTextAlignment(.center)
+            Text(message)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+            content()
+            Spacer()
+            VStack(spacing: 12) {
+                buttons()
+            }
+            .controlSize(.large)
+        }
+    }
+}
+
 @MainActor
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("lastDeviceAddress") private var lastDeviceAddress = ""
+    /// False on first install and after Reset Network, when there's no controller on the network to find
+    @AppStorage("hasCompletedSetup") private var hasCompletedSetup = false
     /// Picker tag for the "Enter manually…" option
     static let manualNetworkTag = "__manual__"
     static let defaultSetupNote = "Choose your home Wi-Fi network and enter its password. The light controller will restart and join it."
@@ -451,6 +697,8 @@ struct ContentView: View {
     @State private var scanProgress: Double = 0
     @State private var showSetupForm = false
     @State private var showConnectSetup = false
+    /// Setup wizard shown instead of searching, when the controller hasn't been set up yet
+    @State private var showWelcome = false
     // domain the ESP will register (router hostname)
     let deviceHost = "poollight"
     let deviceLocalHost = "poollight.local"
@@ -573,7 +821,7 @@ struct ContentView: View {
                         Section {
                             troubleshootingRow(
                                 "Light Flashing",
-                                systemImage: "light.max",
+                                systemImage: "lightbulb.max.fill",
                                 "It's in setup mode.\n1. In Settings, connect to the Wi-Fi network LIGHT_SETUP.\n2. Come back to this app and tap \(Image(systemName: "arrow.clockwise")) in the top-right corner."
                             )
                             troubleshootingRow(
@@ -698,7 +946,7 @@ struct ContentView: View {
                 .ignoresSafeArea()
             )
             .preferredColorScheme(.dark)
-            .navigationTitle("Pool Light Control")
+            .navigationTitle("PoolLight")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -725,6 +973,22 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showAbout) {
                 AboutView()
+            }
+            .fullScreenCover(isPresented: $showWelcome) {
+                SetupWizardView(
+                    isSetupNetworkAvailable: { await isLightSetupAvailable() },
+                    onSetupNetworkJoined: {
+                        showWelcome = false
+                        showSetup()
+                    },
+                    onFindController: {
+                        showWelcome = false
+                        startDiscovery()
+                    },
+                    requestLocalNetworkAccess: {
+                        Task { _ = try? await PoolLightNetwork.request(host: setupAddress, path: "/identity", timeout: 1) }
+                    }
+                )
             }
             .onChange(of: deviceAddress) { _, address in
                 // The Advanced screen only applies to a connected device (e.g. after Reset Network)
@@ -795,16 +1059,8 @@ struct ContentView: View {
         .padding(.vertical, 4)
     }
 
-    /// Deep pool-blue gradient to match the app icon.
     private var poolBackdrop: some View {
-        LinearGradient(
-            colors: [
-                Color(red: 0.03, green: 0.10, blue: 0.30),
-                Color(red: 0.05, green: 0.25, blue: 0.55)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+        PoolBackdrop()
     }
 
     private var advancedSettings: some View {
@@ -1227,6 +1483,8 @@ struct ContentView: View {
         ) {
             deviceAddress = nil
             lastDeviceAddress = ""
+            hasCompletedSetup = false
+            showWelcome = true
             statusMessage = "The light controller is restarting in setup mode."
         }
     }
@@ -1241,7 +1499,15 @@ struct ContentView: View {
     func performInitialDiscovery() {
         guard !initialDiscoveryDone else { return }
         initialDiscoveryDone = true
-        startDiscovery()
+        // Installs from before this flag existed that already found a controller count as set up
+        if !lastDeviceAddress.isEmpty { hasCompletedSetup = true }
+        if hasCompletedSetup {
+            startDiscovery()
+        } else {
+            // Nothing to search for yet, so walk the user through setup instead
+            showWelcome = true
+            statusMessage = "Not set up yet."
+        }
     }
 
     func startDiscovery() {
@@ -1261,6 +1527,7 @@ struct ContentView: View {
 
         showSetupForm = false
         showConnectSetup = false
+        showWelcome = false
         scanProgress = 0
         discoveryStage = .domain
 
@@ -1329,6 +1596,7 @@ struct ContentView: View {
     func found(_ address: String, via method: String) {
         deviceAddress = address
         lastDeviceAddress = address
+        hasCompletedSetup = true
         discoveryStage = .complete
         statusMessage = "Found via \(method)"
         Task { await loadDeviceState(from: address) }
@@ -1411,12 +1679,13 @@ struct ContentView: View {
         if let ssid = getCurrentSSID(), ssid == "LIGHT_SETUP" {
             return true
         }
-        if let identity = try? await PoolLightNetwork.request(host: setupAddress, path: "/identity", timeout: 1.0),
+        // Allow a few seconds: the first request right after joining LIGHT_SETUP can be slow
+        if let identity = try? await PoolLightNetwork.request(host: setupAddress, path: "/identity", timeout: 3.0),
            identity.status < 500 {
             let trimmed = identity.body.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             return trimmed == "poollight-setup" || trimmed == "poollight"
         }
-        if let page = try? await PoolLightNetwork.request(host: setupAddress, path: "/", timeout: 1.0),
+        if let page = try? await PoolLightNetwork.request(host: setupAddress, path: "/", timeout: 3.0),
            page.status < 500 {
             return page.body.lowercased().contains("light setup")
         }
