@@ -415,7 +415,21 @@ struct SetupWizardView: View {
     let requestLocalNetworkAccess: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var step: Step = .welcome
+    @State private var step: Step
+
+    init(
+        startStep: Step = .welcome,
+        isSetupNetworkAvailable: @escaping () async -> Bool,
+        onSetupNetworkJoined: @escaping () -> Void,
+        onFindController: @escaping () -> Void,
+        requestLocalNetworkAccess: @escaping () -> Void
+    ) {
+        self.isSetupNetworkAvailable = isSetupNetworkAvailable
+        self.onSetupNetworkJoined = onSetupNetworkJoined
+        self.onFindController = onFindController
+        self.requestLocalNetworkAccess = requestLocalNetworkAccess
+        _step = State(initialValue: startStep)
+    }
     @State private var failedChecks = 0
     @State private var isChecking = false
     /// Dark navy reads better than white on the light accent color
@@ -699,6 +713,7 @@ struct ContentView: View {
     @State private var showConnectSetup = false
     /// Setup wizard shown instead of searching, when the controller hasn't been set up yet
     @State private var showWelcome = false
+    @State private var wizardStartStep: SetupWizardView.Step = .welcome
     // domain the ESP will register (router hostname)
     let deviceHost = "poollight"
     let deviceLocalHost = "poollight.local"
@@ -819,11 +834,25 @@ struct ContentView: View {
                     } else if showConnectSetup {
                         // The light on the controller tells which state it's in
                         Section {
-                            troubleshootingRow(
-                                "Light Flashing",
-                                systemImage: "lightbulb.max.fill",
-                                "It's in setup mode.\n1. In Settings, connect to the Wi-Fi network LIGHT_SETUP.\n2. Come back to this app and tap \(Image(systemName: "arrow.clockwise")) in the top-right corner."
-                            )
+                            VStack(alignment: .leading, spacing: 10) {
+                                troubleshootingRow(
+                                    "Light Flashing",
+                                    systemImage: "lightbulb.max.fill",
+                                    "It's in setup mode and ready to join your Wi-Fi."
+                                )
+                                Button {
+                                    // The light is already flashing, so skip straight to joining LIGHT_SETUP
+                                    wizardStartStep = .joinNetwork
+                                    showWelcome = true
+                                } label: {
+                                    Text("Start Setup Wizard")
+                                        .fontWeight(.semibold)
+                                        .foregroundColor(Color(red: 0.03, green: 0.10, blue: 0.30))
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .padding(.bottom, 4)
+                            }
                             troubleshootingRow(
                                 "Light Off",
                                 systemImage: "lightbulb.slash",
@@ -892,7 +921,7 @@ struct ContentView: View {
                                     .opacity(!lightOn || !isColorLockAvailable || isBusy ? 0.4 : 1)
                                 Spacer()
                                 if lightOn && !isColorLockAvailable {
-                                    Text("Colors 1–7 only")
+                                    Text("Select a Light Show")
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -976,6 +1005,7 @@ struct ContentView: View {
             }
             .fullScreenCover(isPresented: $showWelcome) {
                 SetupWizardView(
+                    startStep: wizardStartStep,
                     isSetupNetworkAvailable: { await isLightSetupAvailable() },
                     onSetupNetworkJoined: {
                         showWelcome = false
@@ -1484,6 +1514,7 @@ struct ContentView: View {
             deviceAddress = nil
             lastDeviceAddress = ""
             hasCompletedSetup = false
+            wizardStartStep = .welcome
             showWelcome = true
             statusMessage = "The light controller is restarting in setup mode."
         }
@@ -1505,6 +1536,7 @@ struct ContentView: View {
             startDiscovery()
         } else {
             // Nothing to search for yet, so walk the user through setup instead
+            wizardStartStep = .welcome
             showWelcome = true
             statusMessage = "Not set up yet."
         }
