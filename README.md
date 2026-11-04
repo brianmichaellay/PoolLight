@@ -1,6 +1,10 @@
-# Pool Light Control
+# PoolLight
 
-Controls a J&J ColorSplash XG pool light with an ESP32-S3 relay controller and an iOS app.
+Control a J&J ColorSplash XG pool light from your iPhone or iPad. PoolLight is an open-source ESP32-S3 relay controller plus the PoolLight app.
+
+- [Build your own controller](#build-your-own-controller)
+- [Support](https://brianmichaellay.github.io/PoolLight/support)
+- [Privacy Policy](https://brianmichaellay.github.io/PoolLight/privacy)
 
 ## Device Side (`device/LightControl/LightControl.ino`)
 
