@@ -6,6 +6,10 @@ title: PoolLight Support
 
 PoolLight controls a J&J ColorSplash XG pool light through a PoolLight controller on your home Wi-Fi.
 
+## Getting a controller
+
+The PoolLight controller is open source. The parts list, wiring and firmware are in the [PoolLight repository](https://github.com/brianmichaellay/PoolLight#build-your-own-controller).
+
 ## Setting up
 
 1. Power on the light controller. Its light flashes while it's in setup mode.

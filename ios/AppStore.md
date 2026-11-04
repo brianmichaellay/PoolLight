@@ -28,6 +28,8 @@ Copy each field into App Store Connect. Character limits are in brackets.
 >
 > PoolLight works with a PoolLight controller connected to a J&J ColorSplash XG pool light. The controller joins your home Wi-Fi, and PoolLight finds it automatically.
 >
+> The controller is open source: build your own from an ESP32-S3 board and a relay using the parts list, wiring and firmware at github.com/brianmichaellay/PoolLight.
+>
 > FEATURES
 > • Turn the light on and off
 > • Choose from 12 colors and light shows
@@ -40,7 +42,7 @@ Copy each field into App Store Connect. Character limits are in brackets.
 > PRIVACY
 > PoolLight collects no data. It talks only to your light controller on your local network and never connects to the internet.
 >
-> Requires a PoolLight light controller.
+> Requires a PoolLight light controller (open source; see the link above).
 
 **Keywords** [100, comma-separated, no spaces]
 
@@ -51,7 +53,7 @@ pool,light,color,spa,led,remote,wifi,backyard,swimming,lighting,controller
 | Field | Value |
 |---|---|
 | Support URL | https://brianmichaellay.github.io/PoolLight/support |
-| Marketing URL | (leave blank) |
+| Marketing URL | https://github.com/brianmichaellay/PoolLight |
 | Privacy Policy URL | https://brianmichaellay.github.io/PoolLight/privacy |
 | Copyright | 2026 Brian Lay |
 
@@ -69,7 +71,9 @@ Choose **"No, we do not collect data from this app."** The label will read **Dat
 
 **Notes**
 
-> PoolLight controls a pool light through a custom ESP32-based Wi-Fi light controller on the user's local network. The app cannot be fully used without this hardware, so a demo video is attached showing the app on a real device controlling the light.
+> PoolLight controls a pool light through an ESP32-based Wi-Fi light controller on the user's local network. The controller is an open-source design that anyone can build: the parts list, wiring and firmware are published at https://github.com/brianmichaellay/PoolLight.
+>
+> The app cannot be fully used without this hardware, so a demo video is attached showing the app on a real device controlling the light.
 >
 > What the video shows:
 > 1. The app finding the light controller on the home network (the "Connected" row at the top).
