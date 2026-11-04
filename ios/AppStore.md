@@ -74,7 +74,7 @@ Choose **"No, we do not collect data from this app."** The label will read **Dat
 
 > PoolLight controls a pool light through an ESP32-based Wi-Fi light controller on the user's local network. The controller is an open-source design that anyone can build: the parts list, wiring and firmware are published at https://github.com/brianmichaellay/PoolLight.
 >
-> The app cannot be fully used without this hardware, so a demo video is attached showing the app on a real device controlling the light.
+> The app cannot be fully used without this hardware, so a demo video is attached showing the app on a real device controlling the light. In the video, a lamp is plugged into the controller in place of the pool light; the controller switches its power exactly as it does for the pool light.
 >
 > What the video shows:
 > 1. The app finding the light controller on the home network (the "Connected" row at the top).
