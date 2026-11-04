@@ -348,8 +348,9 @@ struct AboutView: View {
                 .shadow(radius: 8)
 
             VStack(spacing: 6) {
-                Text("J&J ColorSplash XG Light Control")
+                Text("PoolLight")
                     .font(.headline)
+                Text("Works with J&J ColorSplash XG pool lights")
                     .multilineTextAlignment(.center)
                 Text("Rev \(version)")
                 Text("Created by Brian Lay")
