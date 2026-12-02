@@ -201,6 +201,9 @@ void restartMdns() {
   MDNS.end();
   delay(100);
   if (MDNS.begin(HOSTNAME)) {
+    // Advertise the web server so the app's Bonjour search finds it without a name lookup
+    MDNS.setInstanceName("PoolLight");
+    MDNS.addService("http", "tcp", 80);
     Serial.printf("mDNS responder restarted for %s\n", LOCAL_HOSTNAME);
     logEvent("mDNS restarted for poollight.local");
   } else {
